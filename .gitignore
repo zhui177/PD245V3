@@ -1,0 +1,22 @@
+# Keil uVision user-specific workspace and layout
+/MDK-ARM/*.uvoptx
+/MDK-ARM/*.uvguix
+/MDK-ARM/*.uvguix.*
+
+# Keil build output directory (OutputDirectory in the uVision project)
+/MDK-ARM/PD245V3/
+
+# Keil generated build products and logs
+*.axf
+*.hex
+*.map
+*.o
+*.crf
+*.d
+*.dep
+*.lnp
+*.lst
+*.htm
+*.Bak
+/MDK-ARM/build_log*.txt
+/MDK-ARM/build_status.log
