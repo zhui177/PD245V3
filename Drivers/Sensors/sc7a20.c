@@ -1,14 +1,12 @@
 /*
  * sc7a20.c - SC7A20 三轴加速度计驱动（LIS2DH 寄存器兼容）
- * I2C 7 位地址 0x18（写 0x30 / 读 0x31）——逆向自本机原厂固件
- * PD245-IronPen-V3_24-7-21_CR_FIXPD.bin 0x08009C04（写 r1=0x30）
- * 与 0x08009B80（读 r1=0x31）。注意：与 LIS2DH 的 0x19/0x1D 不同！
- * 初始化寄存器序列照抄原厂 0x08009B24：
+ * I2C 7 位地址 0x18（写 0x30 / 读 0x31）。注意：与 LIS2DH 的 0x19/0x1D 不同！
+ * 初始化寄存器序列：
  *   CTRL1(0x20)=0x37  50Hz 正常模式 XYZ
  *   CTRL2(0x21)=0x00  CTRL3(0x22)=0x10(DRDY->INT1)  CTRL4(0x23)=0x08(HR±2g)
  *   CTRL5(0x24)=0x00  CTRL6(0x25)=0x02
- *   WHO_AM_I(0x0F) 期望 0x11（原厂同样检查此值）
- * 数据：12bit 左对齐，合并后右移 4 位，HR±2g 下 1mg/LSB（原厂同款处理）
+ *   WHO_AM_I(0x0F) 期望 0x11
+ * 数据：12bit 左对齐，合并后右移 4 位，HR±2g 下 1mg/LSB
  */
 #include "sc7a20.h"
 #include "i2c1_bus.h"
@@ -22,7 +20,7 @@
 #define SC7A20_CTRL6        0x25
 #define SC7A20_OUTX_L       0x28        /* 起始，bit7 自动增量 */
 
-/* 原厂初始化值 */
+/* 初始化寄存器值 */
 #define CFG_CTRL1           0x37        /* 50Hz 正常模式 XYZ */
 #define CFG_CTRL2           0x00
 #define CFG_CTRL3           0x10        /* DRDY 路由到 INT1 */
@@ -48,7 +46,7 @@ static uint8_t reg_write(uint8_t reg, uint8_t val)
 
 void SC7A20_Init(void)
 {
-  /* 候选地址：0x18 优先（原厂实测），0x19 备用（部分批次 SA0=1） */
+  /* 候选地址：0x18 优先，0x19 备用（部分批次 SA0=1） */
   static const uint8_t cand[2] = {0x18, 0x19};
   uint8_t i, id;
 
@@ -66,14 +64,14 @@ void SC7A20_Init(void)
   {
     return;
   }
-  /* WHO_AM_I：原厂期望 0x11；兼容 0x0B（部分批次实测值） */
+  /* WHO_AM_I：期望 0x11；兼容 0x0B（部分批次实测值） */
   id = reg_read(SC7A20_WHO_AM_I);
   if ((id != 0x11) && (id != 0x0B))
   {
     dev_addr8 = 0;
     return;
   }
-  /* 寄存器序列照抄原厂 */
+  /* 写入初始化寄存器序列 */
   if (!reg_write(SC7A20_CTRL1, CFG_CTRL1))
   {
     dev_addr8 = 0;

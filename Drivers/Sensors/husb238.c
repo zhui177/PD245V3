@@ -1,10 +1,8 @@
 /*
  * husb238.c - HUSB238 USB-PD 诱骗芯片驱动
- * 命令序列与挡位编码均逆向自本机原厂固件
- * PD245-IronPen-V3_24-7-21_CR_FIXPD.bin 0x08007244：
- *   写 SRC_PDO=table[idx] → 写 GO_COMMAND=1 → 写 GO_COMMAND=0（1-0 脉冲）
- *   编码表 @0x08012FA0 = {0x10,0x20,0x30,0x80,0x90,0xA0}
- *   （bit4 置位，推测为断开后自动重新请求位）
+ * 命令序列与挡位编码：
+ *   写 SRC_PDO=table[idx] → 写 GO_COMMAND=1 → 写 GO_COMMAND=0（1-0 脉冲触发请求）
+ *   挡位编码表 = {0x10,0x20,0x30,0x80,0x90,0xA0}（bit4 置位）
  */
 #include "husb238.h"
 #include "i2c1_bus.h"
@@ -18,11 +16,11 @@
 
 /* GO 命令 */
 #define GO_REQUEST_PDO      0x01
-/* #define GO_GET_SRC_CAP  0x04  ← 禁用：原厂固件从不发 Get_SRC_Cap，发它
- *   会触发充电头重新协商、20V 合同丢失、VBUS 掉回 5V。能力改由直接读
- *   0x02~0x07（上电协商后硬件自动填充）获取。 */
+/* #define GO_GET_SRC_CAP  0x04  ← 禁用：发 Get_SRC_Cap 会触发充电头重新协商、
+ *   20V 合同丢失、VBUS 掉回 5V。能力改由直接读 0x02~0x07（上电协商后硬件
+ *   自动填充）获取。 */
 
-/* 挡位 → SRC_PDO 寄存器编码（取自原厂固件 0x08012FA0 处编码表） */
+/* 挡位 → SRC_PDO 寄存器编码 */
 static const uint8_t pdo_code[HUSB238_LEVELS] = {0x10, 0x20, 0x30, 0x80, 0x90, 0xA0};
 
 /* 电流索引 → mA（16 级，datasheet 表） */
@@ -78,10 +76,10 @@ void HUSB238_RefreshCaps(void)
     return;
   }
   /* 关键：不主动发 Get_SRC_Cap（GO=0x04）！
-   * 原厂固件全程从不发 Get_SRC_Cap，升压/换挡只写 SRC_PDO+GO 脉冲。
-   * 发 Get_SRC_Cap 会触发充电头重新协商，导致 20V 合同丢失、VBUS 掉回
-   * 5V（进设置页刷新能力时尤其明显）。0x02~0x07 六个 PDO 寄存器的
-   * bit7(支持位)与低4位(电流)在上电/协商后由硬件自动填充，直接读即可。 */
+   * 升压/换挡只写 SRC_PDO + GO 脉冲。发 Get_SRC_Cap 会触发充电头重新协商，
+   * 导致 20V 合同丢失、VBUS 掉回 5V（进设置页刷新能力时尤其明显）。
+   * 0x02~0x07 六个 PDO 寄存器的 bit7(支持位)与低4位(电流)在上电/协商后
+   * 由硬件自动填充，直接读即可。 */
   for (i = 0; i < HUSB238_LEVELS; i++)
   {
     v = reg_read(REG_SRC_PDO_5V + i);
@@ -102,7 +100,7 @@ void HUSB238_RequestLevel(uint8_t idx)
   }
   reg_write(REG_SRC_PDO, pdo_code[idx]);
   reg_write(REG_GO_COMMAND, GO_REQUEST_PDO);   /* GO=1 触发请求 */
-  reg_write(REG_GO_COMMAND, 0x00);              /* GO=0 复位（原厂 1-0 脉冲） */
+  reg_write(REG_GO_COMMAND, 0x00);              /* GO=0 复位（1-0 脉冲） */
 }
 
 void HUSB238_Poll(void)
